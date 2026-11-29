@@ -97,7 +97,7 @@ grafico_regresion <- function(x, tabla, color, variable, figura, archivo) {
          y = "Lixiviación de nitrato (kg N/ha)",
          caption = pie(paste0("Figura ", figura, ". Relación entre el ", variable,
                               " en el suelo y la lixiviación de nitrato. Cada punto es una parcela (n = ",
-                              tabla$n, "); la línea es el modelo de regresión lineal ajustado con lm()."),
+                              tabla$n, "); la línea representa el modelo de regresión lineal ajustado con lm()."),
                        anchos$reg))
   ggsave(here("figuras", archivo), g, width = anchos$reg, height = 5.5, dpi = 300)
   g
