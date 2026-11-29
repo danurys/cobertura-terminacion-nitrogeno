@@ -1,4 +1,4 @@
-# Crear diccionarioy validar los datos
+# Crear diccionario y validar los datos
 # Objetivo: crear el diccionario y validar los datos procesados
 # Entrada : datos/02_datos_procesados/datos_procesados.csv
 # Salidas : diccionario_validacion/01_diccionario.csv
@@ -51,8 +51,7 @@ stopifnot(setequal(names(datos_procesados), diccionario$nombre_variable))
 ctrl <- function(variable, control, criterio, mal, informativo = FALSE) {
   tibble(variable, control, criterio, n_revisados = length(mal), n_casos = sum(mal),
          resultado = if (informativo) "Informativo" else if (any(mal)) "No cumple"
-         else "Cumple",
-         detalle = paste(datos_procesados$parcela[mal], collapse = ", "))
+         else "Cumple")
 }
 validacion <- bind_rows(
   lapply(c(names(categorias), "parcela"), function(v) {
