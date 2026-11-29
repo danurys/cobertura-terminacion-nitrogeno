@@ -12,7 +12,6 @@ colores <- c(amonio = "#8F6798", nitrato = "#7ABCBA",
 theme_set(theme_minimal(base_size = 12) +
             theme(legend.position = "bottom", legend.title = element_blank(),
                   panel.grid.minor = element_blank(), plot.title.position = "plot",
-                  plot.title = element_text(hjust = 0.5), plot.subtitle = element_text(hjust = 0.5),
                   plot.caption = element_text(hjust = 0, size = 9, color = "grey30"),
                   plot.caption.position = "plot"))
 anchos <- list(g1 = 9, g2 = 8, reg = 7)  # ancho de cada figura en pulgadas
@@ -34,28 +33,11 @@ reg_nitrato <- leer("03_regresion_nitrato_lixiviacion.csv")
 reg_amonio  <- leer("04_regresion_amonio_lixiviacion.csv")
 datos_procesados <- read_csv(here("datos", "02_datos_procesados", "datos_procesados.csv"),
                              show_col_types = FALSE)
-nota_n <- sprintf("n = %d parcelas por tratamiento (%d en el barbecho). Datos simulados.",
+nota_n <- sprintf("n = %d parcelas por tratamiento (%d en el barbecho).",
                   unique(resumen$n[resumen$cobertura != "Barbecho"]),
                   resumen$n[resumen$cobertura == "Barbecho"])
 
-# 3. Subtítulos con la conclusión (se calculan a partir de las tablas) ---
-mejor_n <- slice_max(resumen, amonio_mg_kg_media + nitrato_mg_kg_media, n = 1, with_ties = FALSE)
-mejor_l <- slice_min(resumen, lixiviacion_nitrato_kgN_ha_media, n = 1, with_ties = FALSE)
-sub1 <- sprintf("%s, con la mayor disponibilidad de nitrógeno mineral",
-                as.character(mejor_n$tratamiento))
-sub2 <- sprintf("%s, con la menor lixiviación de nitrato (%.1f kg N/ha)",
-                as.character(mejor_l$tratamiento), mejor_l$lixiviacion_nitrato_kgN_ha_media)
-relacion <- function(tabla, variable) {
-  if (tabla$valor_p_pendiente >= 0.05)
-    return(sprintf("Sin relación significativa entre %s y la lixiviación (p = %.2f)",
-                   variable, tabla$valor_p_pendiente))
-  sprintf("Relación %s %s: a mayor %s %s lixiviación (R² = %.2f)",
-          if (tabla$pendiente < 0) "negativa" else "positiva",
-          if (tabla$r_cuadrado >= 0.7) "fuerte" else if (tabla$r_cuadrado >= 0.4) "moderada" else "débil",
-          variable, if (tabla$pendiente < 0) "menor" else "mayor", tabla$r_cuadrado)
-}
-
-# 4. Amonio y nitrato: barras agrupadas con desviación estándar ------
+# 3. Amonio y nitrato: barras agrupadas con desviación estándar ------
 mg_kg <- resumen |>
   pivot_longer(c(starts_with("amonio"), starts_with("nitrato")),
                names_to = c("variable", ".value"),
@@ -69,55 +51,54 @@ g1 <- ggplot(mg_kg, aes(tratamiento, media, fill = variable)) +
   scale_fill_manual(values = c("Amonio disponible" = colores[["amonio"]],
                                "Nitrato disponible" = colores[["nitrato"]])) +
   scale_x_discrete(guide = guide_axis(angle = 30)) +
-  labs(title = "Amonio y nitrato disponibles en el suelo", subtitle = sub1,
-       x = NULL, y = "Concentración (mg/kg)",
+  labs(x = NULL, y = "Concentración (mg/kg)",
        caption = pie(paste("Figura 1. Concentración promedio de amonio y nitrato disponibles en el",
                            "suelo según cobertura y forma de terminación. Las barras de error",
                            "indican la desviación estándar.", nota_n), anchos$g1))
 ggsave(here("figuras", "01_amonio_nitrato.png"), g1, width = anchos$g1, height = 6.5, dpi = 300)
 
-# 5. Lixiviación de nitrato: barras horizontales (degradado azul-verde) ---
+# 4. Lixiviación de nitrato: barras horizontales (un color por cobertura) ---
 lim_y <- ceiling(max(resumen$lixiviacion_nitrato_kgN_ha_media +
                        resumen$lixiviacion_nitrato_kgN_ha_sd, na.rm = TRUE) / 5) * 5
-# Colores de viridis en tonos pastel (mezclados con 45 % de blanco). El azul queda abajo y el verde arriba
+# Colores de viridis en tonos pastel (mezclados con 45 % de blanco).
+# Un color por cobertura: avena = color de avena + pastoreo, multiespecies = color de
+# multiespecies + pastoreo y barbecho = su color original
 paleta <- viridisLite::viridis(nlevels(resumen$tratamiento), begin = 0.25, end = 0.8)
 paleta <- rgb(t(col2rgb(paleta) * 0.55 + 255 * 0.45), maxColorValue = 255)
 barras_sd <- aes(ymin = lixiviacion_nitrato_kgN_ha_media - lixiviacion_nitrato_kgN_ha_sd,
                  ymax = lixiviacion_nitrato_kgN_ha_media + lixiviacion_nitrato_kgN_ha_sd)
 g2 <- resumen |>
   mutate(tratamiento = factor(tratamiento, levels = rev(levels(tratamiento)))) |>
-  ggplot(aes(tratamiento, lixiviacion_nitrato_kgN_ha_media, fill = tratamiento)) +
+  ggplot(aes(tratamiento, lixiviacion_nitrato_kgN_ha_media, fill = cobertura)) +
   geom_col(width = 0.6) +
-  geom_errorbar(barras_sd, width = 0.25) + 
-  scale_fill_manual(values = paleta, guide = "none") +
+  geom_errorbar(barras_sd, width = 0.25) +
+  scale_fill_manual(values = c(Avena = paleta[7], Multiespecies = paleta[4],
+                               Barbecho = paleta[1]), guide = "none") +
   scale_y_continuous(limits = c(0, lim_y), breaks = seq(0, lim_y, by = 5),
                      expand = expansion(mult = c(0, 0.02))) +
   coord_flip() +
-  labs(title = "Lixiviación de nitrato", subtitle = sub2,
-       x = NULL, y = "Lixiviación de nitrato (kg N/ha)",
+  labs(x = NULL, y = "Lixiviación de nitrato (kg N/ha)",
        caption = pie(paste("Figura 2. Lixiviación de nitrato (kg N/ha), promedio según cobertura y",
                            "forma de terminación. Las barras de error indican la desviación",
                            "estándar.", nota_n), anchos$g2))
 ggsave(here("figuras", "02_lixiviacion_nitrato.png"), g2, width = anchos$g2, height = 5.5, dpi = 300)
 
-# 6. Regresiones lineales: dispersión + recta del modelo -----------
+# 5. Regresiones lineales: dispersión + recta del modelo -----------
 grafico_regresion <- function(x, tabla, color, variable, figura, archivo) {
   etiqueta <- sprintf("y = %.2f %+.2f x\nR² = %.3f\n%s", tabla$intercepto, tabla$pendiente,
                       tabla$r_cuadrado, if (tabla$valor_p_pendiente < 0.001) "p < 0.001"
                       else sprintf("p = %.3f", tabla$valor_p_pendiente))
   g <- ggplot(datos_procesados, aes(.data[[x]], lixiviacion_nitrato_kgN_ha)) +
     geom_point(color = color, size = 2.6, alpha = 0.8) +
-        geom_abline(intercept = tabla$intercepto, slope = tabla$pendiente,
+    geom_abline(intercept = tabla$intercepto, slope = tabla$pendiente,
                 color = color, linewidth = 1.2) +
     annotate("text", x = Inf, y = Inf, label = etiqueta, hjust = 1.1, vjust = 1.3) +
-    labs(title = sprintf("Relación entre %s y lixiviación de nitrato", variable),
-         subtitle = relacion(tabla, variable),
-         x = paste0(toupper(substr(variable, 1, 1)), substring(variable, 2), " (mg/kg)"),
+    labs(x = paste0(toupper(substr(variable, 1, 1)), substring(variable, 2), " (mg/kg)"),
          y = "Lixiviación de nitrato (kg N/ha)",
          caption = pie(paste0("Figura ", figura, ". Relación entre el ", variable,
                               " en el suelo y la lixiviación de nitrato. Cada punto es una parcela (n = ",
-                              tabla$n, "); la línea es el modelo de regresión lineal ajustado con lm(). ",
-                              "Datos simulados."), anchos$reg))
+                              tabla$n, "); la línea es el modelo de regresión lineal ajustado con lm()."),
+                       anchos$reg))
   ggsave(here("figuras", archivo), g, width = anchos$reg, height = 5.5, dpi = 300)
   g
 }
